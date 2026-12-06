@@ -8,9 +8,11 @@ import prjuggler.model.PrFacts;
 import prjuggler.util.Json;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,8 +23,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Writes a self-contained HTML page: a filterable, sortable table of the open PRs. */
+/**
+ * Writes an HTML page: a filterable, sortable table of the open PRs.
+ * The page's style sheet and script are resources ({@code /report/*}), copied next to the page.
+ */
 public final class HtmlReport {
+    /** The files the page links to: resources copied next to it, under the same names. */
+    static final List<String> ASSETS = List.of("report.css", "report.js");
+    private static final String ASSET_DIR = "/report/";
+
     private final String repoName;
     private final Config config;
     private final Instant now;
@@ -35,9 +44,18 @@ public final class HtmlReport {
         config.tagCategoryMap().forEach((cat, tags) -> tags.forEach(t -> tagCategory.put(t, cat)));
     }
 
+    /** Writes the page, and its style sheet and script in the same folder. */
     public void write(Path file, Scanner.Result result) throws IOException {
         Path parent = file.toAbsolutePath().getParent();
         Files.createDirectories(parent);
+        for (String asset : ASSETS) {
+            try (InputStream in = HtmlReport.class.getResourceAsStream(ASSET_DIR + asset)) {
+                if (in == null) {
+                    throw new IOException("Missing resource " + ASSET_DIR + asset);
+                }
+                Files.copy(in, parent.resolve(asset), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
         Files.writeString(file, render(result), StandardCharsets.UTF_8);
     }
 
@@ -48,8 +66,10 @@ public final class HtmlReport {
         StringBuilder sb = new StringBuilder(64 * 1024);
         sb.append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
           .append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-          .append("<title>").append(esc(repoName)).append(" · open PRs</title>\n<style>")
-          .append(CSS).append("</style>\n</head>\n<body>\n");
+          .append("<title>").append(esc(repoName)).append(" · open PRs</title>\n")
+          .append("<link rel=\"stylesheet\" href=\"report.css\">\n")
+          .append("<script src=\"report.js\" defer></script>\n")
+          .append("</head>\n<body>\n");
 
         sb.append("<header><h1>").append(esc(repoName)).append(" <span>open pull requests</span></h1>\n");
         sb.append("<p class=\"meta\">Generated ").append(esc(fmtDateTime(now.toString())))
@@ -89,7 +109,7 @@ public final class HtmlReport {
             renderPendingRow(sb, item, result);
         }
         sb.append("</tbody>\n</table>\n<p id=\"empty\" hidden>No PR matches the filter.</p>\n");
-        sb.append("<script>").append(JS).append("</script>\n</body>\n</html>\n");
+        sb.append("</body>\n</html>\n");
         return sb.toString();
     }
 
@@ -294,149 +314,4 @@ public final class HtmlReport {
         }
         return sb.toString();
     }
-
-    private static final String CSS = """
-        :root {
-          --bg: #fbfbfa; --fg: #1d1d1f; --muted: #6b6b70; --line: #e4e4e2; --row: #ffffff; --hover: #f3f3f1;
-          --link: #1f5fbf;
-          --problem-bg: #fde8e6; --problem-fg: #a3271b;
-          --people-bg: #fff1d6; --people-fg: #8a5300;
-          --state-bg: #ececec; --state-fg: #4a4a4a;
-          --area-bg: #e3eefc; --area-fg: #1c4f96;
-          --code-bg: #efe7fb; --code-fg: #5b2d9a;
-          --other-bg: #ececec; --other-fg: #4a4a4a;
-          --ok: #1d7a3a; --warn: #9a6300; --bad: #b3261e;
-        }
-        @media (prefers-color-scheme: dark) {
-          :root {
-            --bg: #161617; --fg: #e8e8e6; --muted: #9a9aa0; --line: #2c2c2e; --row: #1c1c1e; --hover: #242427;
-            --link: #7fb0ff;
-            --problem-bg: #4a1f1b; --problem-fg: #ffb4aa;
-            --people-bg: #47330f; --people-fg: #ffd28a;
-            --state-bg: #333336; --state-fg: #d0d0d0;
-            --area-bg: #1b3252; --area-fg: #a9c8ff;
-            --code-bg: #33244d; --code-fg: #d4bcff;
-            --other-bg: #333336; --other-fg: #d0d0d0;
-            --ok: #6fd08c; --warn: #f0b45a; --bad: #ff8a80;
-          }
-        }
-        * { box-sizing: border-box; }
-        body { margin: 0; padding: 24px 28px 48px; background: var(--bg); color: var(--fg);
-               font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-        a { color: var(--link); text-decoration: none; }
-        a:hover { text-decoration: underline; }
-        header h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; }
-        header h1 span { color: var(--muted); font-weight: 400; }
-        .meta { color: var(--muted); margin: 0 0 18px; }
-        .meta b { color: var(--warn); font-weight: 600; }
-        .controls { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 0 12px;
-                    border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-        #q { width: 340px; max-width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
-             background: var(--row); color: var(--fg); font: inherit; }
-        #shown { color: var(--muted); margin: 0 12px; }
-        #reset { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--row);
-                 color: var(--fg); font: inherit; cursor: pointer; }
-        .tagbar { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
-        .chip { display: inline-block; padding: 1px 8px; margin: 1px 3px 1px 0; border-radius: 999px;
-                font-size: 12px; white-space: nowrap; border: 1px solid transparent;
-                background: var(--other-bg); color: var(--other-fg); }
-        .chip.problem { background: var(--problem-bg); color: var(--problem-fg); }
-        .chip.people { background: var(--people-bg); color: var(--people-fg); }
-        .chip.state { background: var(--state-bg); color: var(--state-fg); }
-        .chip.area { background: var(--area-bg); color: var(--area-fg); }
-        .chip.code { background: var(--code-bg); color: var(--code-fg); }
-        button.chip { cursor: pointer; font: inherit; font-size: 12px; padding: 3px 10px; }
-        button.chip b { font-weight: 600; opacity: .7; margin-left: 2px; }
-        button.chip.require { border-color: currentColor; box-shadow: 0 0 0 1px currentColor inset; }
-        button.chip.exclude { text-decoration: line-through; opacity: .55; }
-        table { width: 100%; border-collapse: collapse; background: var(--row); }
-        th { position: sticky; top: var(--controls-h, 96px); background: var(--bg); text-align: left; font-weight: 600;
-             font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em;
-             padding: 8px 8px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; white-space: nowrap; }
-        th.nosort { cursor: default; }
-        th.asc::after { content: " ▲"; } th.desc::after { content: " ▼"; }
-        td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-        tr:hover td { background: var(--hover); }
-        td small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-        td.title { min-width: 260px; max-width: 520px; }
-        td.author { white-space: nowrap; }
-        td.date, td.num, td.ticket { white-space: nowrap; }
-        td.num { text-align: right; }
-        td.tags { min-width: 180px; }
-        .none { color: var(--muted); }
-        .badge { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px;
-                 background: var(--state-bg); color: var(--state-fg); vertical-align: 1px; }
-        .badge.warn { background: var(--people-bg); color: var(--people-fg); }
-        .badge.people { background: var(--people-bg); color: var(--people-fg); }
-        .status.ok { color: var(--ok); } .status.warn { color: var(--warn); } .status.bad { color: var(--bad); }
-        tr.pending td { color: var(--muted); }
-        details summary { cursor: pointer; color: var(--muted); white-space: nowrap; }
-        details ol { margin: 6px 0 0; padding-left: 18px; min-width: 300px; }
-        details li { margin: 3px 0; }
-        details time { font-variant-numeric: tabular-nums; color: var(--muted); margin-right: 4px; }
-        .delta { font-size: 12px; margin-left: 6px; white-space: nowrap; }
-        .delta.add { color: var(--ok); } .delta.del { color: var(--bad); }
-        #empty { color: var(--muted); padding: 20px 8px; }
-        """;
-
-    private static final String JS = """
-        (() => {
-          const rows = [...document.querySelectorAll('#prs tbody tr')];
-          const q = document.getElementById('q');
-          const shown = document.getElementById('shown');
-          const empty = document.getElementById('empty');
-          const filters = [...document.querySelectorAll('button.chip.filter')];
-          const state = new Map(); // tag -> 'require' | 'exclude'
-
-          const controls = document.querySelector('.controls');
-          const setOffset = () => document.documentElement.style.setProperty('--controls-h', controls.offsetHeight + 'px');
-          setOffset(); window.addEventListener('resize', setOffset);
-
-          function apply() {
-            const text = q.value.trim().toLowerCase();
-            let n = 0;
-            for (const r of rows) {
-              const tags = new Set(r.dataset.tags.split(' ').filter(Boolean));
-              let ok = !text || r.dataset.search.includes(text);
-              for (const [tag, mode] of state) {
-                if (mode === 'require' && !tags.has(tag)) ok = false;
-                if (mode === 'exclude' && tags.has(tag)) ok = false;
-              }
-              r.hidden = !ok;
-              if (ok) n++;
-            }
-            shown.textContent = n + ' of ' + rows.length + ' shown';
-            empty.hidden = n > 0;
-          }
-
-          for (const b of filters) {
-            b.addEventListener('click', () => {
-              const tag = b.dataset.tag;
-              const next = { undefined: 'require', require: 'exclude', exclude: undefined }[state.get(tag)];
-              b.classList.remove('require', 'exclude');
-              if (next) { state.set(tag, next); b.classList.add(next); } else { state.delete(tag); }
-              apply();
-            });
-          }
-          q.addEventListener('input', apply);
-          document.getElementById('reset').addEventListener('click', () => {
-            q.value = ''; state.clear(); filters.forEach(b => b.classList.remove('require', 'exclude')); apply();
-          });
-
-          const tbody = document.querySelector('#prs tbody');
-          document.querySelectorAll('#prs th').forEach((th, col) => {
-            if (th.classList.contains('nosort')) return;
-            th.addEventListener('click', () => {
-              const asc = !th.classList.contains('asc');
-              document.querySelectorAll('#prs th').forEach(h => h.classList.remove('asc', 'desc'));
-              th.classList.add(asc ? 'asc' : 'desc');
-              const num = th.dataset.type === 'num';
-              const key = r => { const c = r.children[col]; const v = c.dataset.sort ?? c.textContent.trim().toLowerCase(); return num ? Number(v) : v; };
-              rows.sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1); });
-              rows.forEach(r => tbody.appendChild(r));
-            });
-          });
-          apply();
-        })();
-        """;
 }

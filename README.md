@@ -93,7 +93,8 @@ To switch a tag off, set it to `""` in the config.
 
 ## Report
 
-One self-contained HTML file: click a tag to show only the PRs with it, click again to hide
+An HTML page plus its `report.css` and `report.js`, written next to it (they come from
+`src/main/resources/report/`). Click a tag to show only the PRs with it, click again to hide
 them, again to clear; free-text filter; sortable columns; per-PR timeline of tag changes.
 PRs that changed but couldn't be downloaded yet (rate limit) are marked "outdated".
 
