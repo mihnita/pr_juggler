@@ -93,8 +93,11 @@ To switch a tag off, set it to `""` in the config.
 
 ## Report
 
-An HTML page plus its `report.css` and `report.js`, written next to it (they come from
-`src/main/resources/report/`). Click a tag to show only the PRs with it, click again to hide
+An HTML page plus its `report.css` and `report.js`, written next to it. All three come from
+`src/main/resources/report/`: the page is the FreeMarker template `report.ftlh` (auto-escaped
+HTML), filled with a `ReportModel` (Java records with every value already formatted, built by
+`ReportModelBuilder`). To change the layout, edit the template; to show more data, add a field
+to the model. Click a tag to show only the PRs with it, click again to hide
 them, again to clear; free-text filter; sortable columns; per-PR timeline of tag changes.
 PRs that changed but couldn't be downloaded yet (rate limit) are marked "outdated".
 
@@ -109,5 +112,7 @@ prjuggler/github/*             REST client (pagination, rate limit, token)
 prjuggler/jira/*               Jira client + cached ticket lookup
 prjuggler/gitlog/*             git log parser + author commit index
 prjuggler/cache/*              cache layout and PR state/history
-prjuggler/report/HtmlReport    the report
+prjuggler/report/HtmlReport    the report: runs the FreeMarker template, copies the CSS/JS
+prjuggler/report/ReportModel*  the data the template shows, and its builder
+resources/report/              report.ftlh (template), report.css, report.js
 ```

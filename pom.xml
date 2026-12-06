@@ -15,6 +15,7 @@
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <gson.version>2.11.0</gson.version>
+    <freemarker.version>2.3.35</freemarker.version>
     <junit.version>4.13.2</junit.version>
   </properties>
 
@@ -23,6 +24,11 @@
       <groupId>com.google.code.gson</groupId>
       <artifactId>gson</artifactId>
       <version>${gson.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.freemarker</groupId>
+      <artifactId>freemarker</artifactId>
+      <version>${freemarker.version}</version>
     </dependency>
     <dependency>
       <groupId>junit</groupId>
@@ -65,6 +71,10 @@
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                   <mainClass>prjuggler.Main</mainClass>
+                  <manifestEntries>
+                    <!-- FreeMarker reads Java records through classes under META-INF/versions/ -->
+                    <Multi-Release>true</Multi-Release>
+                  </manifestEntries>
                 </transformer>
               </transformers>
               <filters>

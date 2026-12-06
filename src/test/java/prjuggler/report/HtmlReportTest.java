@@ -53,10 +53,10 @@ public class HtmlReportTest {
     }
 
     @Test
-    public void rendersRowsTagsHistoryAndEscapes() {
+    public void rendersRowsTagsHistoryAndEscapes() throws IOException {
         Scanner.Result r = new Scanner.Result();
         r.openCount = 2;
-        r.classified.add(pr(4418, "ICU-23000 Fix <script>alert(1)</script> & more", List.of("no_cla", "src_icu4c")));
+        r.classified.add(pr(4418, "ICU-23000 Fix <script>alert(1)</script> & \"more\"", List.of("no_cla", "src_icu4c")));
         r.openPrsByAuthor.put("alice", 2);
         JsonObject pending = TestData.pull(4419).title("Pending one").json();
         r.pending.add(pending);
@@ -65,7 +65,11 @@ public class HtmlReportTest {
 
         assertTrue(html.startsWith("<!DOCTYPE html>"));
         assertFalse(html.contains("<script>alert(1)"));
-        assertTrue(html.contains("Fix &lt;script&gt;alert(1)&lt;/script&gt; &amp; more"));
+        assertTrue(html.contains("Fix &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;more&quot;"));
+        // in attributes too
+        assertTrue(html.contains("data-search=\"4418 icu-23000 fix &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;more&quot; alice icu-23000\""));
+        // numbers are not formatted with a thousands separator
+        assertTrue(html.contains("<td data-sort=\"4418\"><a href=\"https://github.com/unicode-org/icu/pull/4418\">#4418</a></td>"));
         assertTrue(html.contains("data-tags=\"no_cla src_icu4c\""));
         assertTrue(html.contains("class=\"chip problem\">no_cla"));
         assertTrue(html.contains("class=\"chip area\">src_icu4c"));
@@ -76,6 +80,22 @@ public class HtmlReportTest {
         assertTrue(html.contains("−bad_title"));
         assertTrue(html.contains("not downloaded yet"));
         assertTrue(html.contains("#4419"));
+        assertTrue(html.contains("<tr class=\"pending\""));
+    }
+
+    @Test
+    public void showsOutdatedAndRateLimit() throws IOException {
+        Scanner.Result r = new Scanner.Result();
+        r.classified.add(pr(1, "ICU-1 Fix", List.of()));
+        r.stale.add(1);
+        r.rateLimited = true;
+        r.rateLimitResetAt = Instant.parse("2026-12-06T01:00:00Z");
+
+        String html = new HtmlReport("o/r", TestData.icuConfig(), NOW).render(r);
+
+        assertTrue(html.contains(">outdated</span>"));
+        assertTrue(html.contains("1 with newer changes not downloaded yet"));
+        assertTrue(html.contains("stopped by the GitHub rate limit (resets 2026-12-06 01:00 UTC)"));
     }
 
     @Test
@@ -102,11 +122,10 @@ public class HtmlReportTest {
 
     @Test
     public void helpers() {
-        assertEquals("&lt;a href=&quot;x&quot;&gt;&amp;&#39;", HtmlReport.esc("<a href=\"x\">&'"));
-        assertEquals("", HtmlReport.esc(null));
-        assertEquals("1 commit", HtmlReport.plural(1, "commit"));
-        assertEquals("0 commits", HtmlReport.plural(0, "commit"));
-        assertEquals("2026-11-15", HtmlReport.fmtDate("2026-11-15T10:22:03Z"));
-        assertEquals("2026-11-15 10:22", HtmlReport.fmtDateTime("2026-11-15T10:22:03Z"));
+        assertEquals("1 commit", ReportModelBuilder.plural(1, "commit"));
+        assertEquals("0 commits", ReportModelBuilder.plural(0, "commit"));
+        assertEquals("2026-11-15", ReportModelBuilder.fmtDate("2026-11-15T10:22:03Z"));
+        assertEquals("", ReportModelBuilder.fmtDate(null));
+        assertEquals("2026-11-15 10:22", ReportModelBuilder.fmtDateTime("2026-11-15T10:22:03Z"));
     }
 }
