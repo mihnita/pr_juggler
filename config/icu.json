@@ -1,0 +1,75 @@
+{
+  "title": {
+    "comment": "The PR title must start with a Jira ticket (several are allowed), then a space and a description.",
+    "pattern": "^ICU-\\d+(?:[ ,]+ICU-\\d+)* \\S",
+    "tag": "bad_title"
+  },
+
+  "ticket": {
+    "comment": "Tickets are looked for in the title first, then in the description. Lines matching ignoreLinePatterns (template boilerplate) are skipped. Jira hides private (security) tickets, so notFoundTag also means 'private'.",
+    "pattern": "\\bICU-\\d+\\b",
+    "ignoreLinePatterns": [
+      "^\\s*\\*\\s*ICU \\d+ [^:]*: ICU-\\d+ "
+    ],
+    "noTicketTag": "no_ticket",
+    "notApprovedTag": "ticket_not_approved",
+    "notFoundTag": "ticket_not_found"
+  },
+
+  "jira": {
+    "baseUrl": "https://unicode-org.atlassian.net",
+    "approvedStatuses": ["Accepted", "Design", "In Progress", "Reviewing", "Review Feedback", "Done"],
+    "cacheTtlHours": 12
+  },
+
+  "template": {
+    "comment": "Placeholder heuristic: the PR template was preserved if at least minMatches of the markers are in the description.",
+    "markers": [
+      "#### Checklist",
+      "Issue filed: ICU-",
+      "The PR title must be prefixed with a JIRA Issue number",
+      "Issue accepted",
+      "Tests included, if applicable"
+    ],
+    "minMatches": 3,
+    "tag": "no_template"
+  },
+
+  "cla": {
+    "statusContext": "license/cla",
+    "tag": "no_cla"
+  },
+
+  "author": {
+    "firstTimeTag": "first_time_contributor",
+    "firstTimeAssociations": ["FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER"]
+  },
+
+  "aiSlop": {
+    "tag": "ai_slop"
+  },
+
+  "draft": {
+    "tag": "draft"
+  },
+
+  "fileRules": [
+    { "tag": "src_icu4c",        "pathPrefixes": ["icu4c/"] },
+    { "tag": "src_icu4c_proper", "pathPrefixes": ["icu4c/source/common/", "icu4c/source/i18n/", "icu4c/source/io/"] },
+    { "tag": "src_icu4j",        "pathPrefixes": ["icu4j/"] },
+    { "tag": "src_icu4j_proper", "pathPrefixes": ["icu4j/main/"] },
+
+    { "tag": "code_java",  "group": "code", "extensions": [".java"] },
+    { "tag": "code_cpp",   "group": "code", "extensions": [".c", ".cc", ".cpp", ".cxx", ".c++", ".h", ".hh", ".hpp", ".hxx", ".h++", ".inc", ".inl", ".ipp"] },
+    { "tag": "code_other", "group": "code", "fallback": true }
+  ],
+
+  "tagCategories": {
+    "comment": "Only used by the HTML report, to color the tags.",
+    "problem": ["bad_title", "no_ticket", "ticket_not_approved", "ticket_not_found", "no_template", "no_cla", "ai_slop"],
+    "people":  ["first_time_contributor"],
+    "state":   ["draft"],
+    "area":    ["src_icu4c", "src_icu4c_proper", "src_icu4j", "src_icu4j_proper"],
+    "code":    ["code_java", "code_cpp", "code_other"]
+  }
+}
