@@ -1,7 +1,7 @@
 package prjuggler.report;
 
 import com.google.gson.JsonObject;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 import prjuggler.Scanner;
 import prjuggler.TestData;
 import prjuggler.cache.PrState;
@@ -9,11 +9,11 @@ import prjuggler.cache.PrState;
 import java.time.Instant;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
-class HtmlReportTest {
+public class HtmlReportTest {
     private static final Instant NOW = Instant.parse("2026-12-06T00:00:00Z");
 
     private static PrState pr(int n, String title, List<String> tags) {
@@ -42,7 +42,7 @@ class HtmlReportTest {
     }
 
     @Test
-    void rendersRowsTagsHistoryAndEscapes() {
+    public void rendersRowsTagsHistoryAndEscapes() {
         Scanner.Result r = new Scanner.Result();
         r.openCount = 2;
         r.classified.add(pr(4418, "ICU-23000 Fix <script>alert(1)</script> & more", List.of("no_cla", "src_icu4c")));
@@ -68,7 +68,7 @@ class HtmlReportTest {
     }
 
     @Test
-    void helpers() {
+    public void helpers() {
         assertEquals("&lt;a href=&quot;x&quot;&gt;&amp;&#39;", HtmlReport.esc("<a href=\"x\">&'"));
         assertEquals("", HtmlReport.esc(null));
         assertEquals("1 commit", HtmlReport.plural(1, "commit"));

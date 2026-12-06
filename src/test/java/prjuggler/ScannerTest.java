@@ -2,9 +2,10 @@ package prjuggler;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import prjuggler.cache.CacheStore;
 import prjuggler.cache.PrState;
 import prjuggler.checks.Classifier;
@@ -27,25 +28,25 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
-class ScannerTest {
-    @TempDir
-    Path tmp;
+public class ScannerTest {
+    @Rule
+    public TemporaryFolder tmpDir = new TemporaryFolder();
 
     private FakeGitHub github;
     private FakeJira jira;
     private CacheStore cache;
     private MutableClock clock;
 
-    @BeforeEach
-    void setUp() {
+    @Before
+    public void setUp() {
         github = new FakeGitHub();
         jira = new FakeJira();
-        cache = new CacheStore(tmp, "unicode-org", "icu");
+        cache = new CacheStore(tmpDir.getRoot().toPath(), "unicode-org", "icu");
         clock = new MutableClock(Instant.parse("2026-11-16T00:00:00Z"));
         jira.status.put("ICU-23000", "Accepted");
         jira.status.put("ICU-23001", "New");
@@ -66,7 +67,7 @@ class ScannerTest {
     }
 
     @Test
-    void firstRunDownloadsClassifiesAndCaches() throws IOException {
+    public void firstRunDownloadsClassifiesAndCaches() throws IOException {
         github.add(TestData.pull(1).file("icu4c/source/common/a.cpp").cla("success"));
         github.add(TestData.pull(2).title("Fix it").file("README.md").cla("success"));
 
@@ -80,17 +81,17 @@ class ScannerTest {
         assertEquals("first scan", state(1).history.get(0).reason);
         assertEquals("Accepted", state(1).facts.jiraStatus);
         // the human-readable cache layout
-        Path repo = tmp.resolve("unicode-org_icu");
+        Path repo = tmpDir.getRoot().toPath().resolve("unicode-org_icu");
         assertTrue(Files.exists(repo.resolve("open_pulls.json")));
         assertTrue(Files.exists(repo.resolve("pr/1.json")));
         for (String f : List.of("pull.json", "files.json", "commits.json", "status.json")) {
-            assertTrue(Files.exists(repo.resolve("pr/1/2026-11-15_102203").resolve(f)), f);
+            assertTrue(f, Files.exists(repo.resolve("pr/1/2026-11-15_102203").resolve(f)));
         }
         assertTrue(Files.exists(repo.resolve("jira/ICU-23000.json")));
     }
 
     @Test
-    void unchangedPrIsNotDownloadedOrClassifiedAgain() throws IOException {
+    public void unchangedPrIsNotDownloadedOrClassifiedAgain() throws IOException {
         github.add(TestData.pull(1).cla("success"));
         run(true);
         github.detailCalls = 0;
@@ -104,7 +105,7 @@ class ScannerTest {
     }
 
     @Test
-    void updatedPrIsDownloadedAndHistoryRecordsTheTagChanges() throws IOException {
+    public void updatedPrIsDownloadedAndHistoryRecordsTheTagChanges() throws IOException {
         github.add(TestData.pull(1).title("Fix it").cla("pending"));
         run(true);
 
@@ -128,7 +129,7 @@ class ScannerTest {
     }
 
     @Test
-    void updateWithSameTagsStillGetsAHistoryEntry() throws IOException {
+    public void updateWithSameTagsStillGetsAHistoryEntry() throws IOException {
         github.add(TestData.pull(1).cla("success"));
         run(true);
         github.pulls.clear();
@@ -139,7 +140,7 @@ class ScannerTest {
     }
 
     @Test
-    void changedRulesReclassifyFromCacheWithoutDownloading() throws IOException {
+    public void changedRulesReclassifyFromCacheWithoutDownloading() throws IOException {
         github.add(TestData.pull(1).cla("success"));
         run(true);
         github.detailCalls = 0;
@@ -153,7 +154,7 @@ class ScannerTest {
     }
 
     @Test
-    void jiraStatusChangeIsNoticed() throws IOException {
+    public void jiraStatusChangeIsNoticed() throws IOException {
         github.add(TestData.pull(1).title("ICU-23001 Fix").body(TestData.filledTemplate("ICU-23001")).cla("success"));
         run(true);
         assertTrue(state(1).tags.contains("ticket_not_approved"));
@@ -171,7 +172,7 @@ class ScannerTest {
     }
 
     @Test
-    void rateLimitLeavesPrsPendingForTheNextRun() throws IOException {
+    public void rateLimitLeavesPrsPendingForTheNextRun() throws IOException {
         github.add(TestData.pull(1).cla("success"));
         github.add(TestData.pull(2).cla("success"));
         github.add(TestData.pull(3).cla("success"));
@@ -191,7 +192,7 @@ class ScannerTest {
     }
 
     @Test
-    void maxFetchLimitsDownloads() throws IOException {
+    public void maxFetchLimitsDownloads() throws IOException {
         github.add(TestData.pull(1).cla("success"));
         github.add(TestData.pull(2).cla("success"));
         Scanner.Result r = run(true, "rules-v1", false, 1);
@@ -200,7 +201,7 @@ class ScannerTest {
     }
 
     @Test
-    void notDownloadedUpdateKeepsOldTagsAndIsMarkedStale() throws IOException {
+    public void notDownloadedUpdateKeepsOldTagsAndIsMarkedStale() throws IOException {
         github.add(TestData.pull(1).cla("success"));
         run(true);
         github.pulls.clear();
@@ -212,7 +213,7 @@ class ScannerTest {
     }
 
     @Test
-    void closedPrIsMarkedOnce() throws IOException {
+    public void closedPrIsMarkedOnce() throws IOException {
         github.add(TestData.pull(1).cla("success"));
         github.add(TestData.pull(2).cla("success"));
         run(true);
@@ -227,7 +228,7 @@ class ScannerTest {
     }
 
     @Test
-    void offlineUsesTheCachedListAndSnapshots() throws IOException {
+    public void offlineUsesTheCachedListAndSnapshots() throws IOException {
         github.add(TestData.pull(1).cla("success"));
         run(true);
         github.listCalls = 0;
@@ -240,13 +241,13 @@ class ScannerTest {
     }
 
     @Test
-    void offlineWithoutCacheFailsClearly() {
+    public void offlineWithoutCacheFailsClearly() {
         IOException e = assertThrows(IOException.class, () -> run(false));
-        assertTrue(e.getMessage().contains("without --offline"), e.getMessage());
+        assertTrue(e.getMessage(), e.getMessage().contains("without --offline"));
     }
 
     @Test
-    void openPrsAreCountedPerAuthor() throws IOException {
+    public void openPrsAreCountedPerAuthor() throws IOException {
         github.add(TestData.pull(1).author("alice").cla("success"));
         github.add(TestData.pull(2).author("alice").cla("success"));
         github.add(TestData.pull(3).author("bob").cla("success"));

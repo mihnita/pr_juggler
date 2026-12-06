@@ -1,18 +1,18 @@
 package prjuggler.gitlog;
 
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.List;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
-class GitLogTest {
+public class GitLogTest {
     private static final String MEDIUM = """
             commit 19225eb3c83c890b82a04586bc22b697e496fe0e
             Author: justwild <kapalbaruapi@example.com>
@@ -55,7 +55,7 @@ class GitLogTest {
             """;
 
     @Test
-    void parsesMediumFormat() throws IOException {
+    public void parsesMediumFormat() throws IOException {
         List<GitLogParser.LogCommit> commits = GitLogParser.parse(new StringReader(MEDIUM));
         assertEquals(4, commits.size());
         GitLogParser.LogCommit first = commits.get(0);
@@ -67,7 +67,7 @@ class GitLogTest {
     }
 
     @Test
-    void parsesShortFormatAndAuthorWithoutEmail() throws IOException {
+    public void parsesShortFormatAndAuthorWithoutEmail() throws IOException {
         List<GitLogParser.LogCommit> commits = GitLogParser.parse(new StringReader(SHORT));
         assertEquals(2, commits.size());
         assertEquals("No Email", commits.get(1).authorName());
@@ -75,12 +75,12 @@ class GitLogTest {
     }
 
     @Test
-    void parsesWindowsLineEndings() throws IOException {
+    public void parsesWindowsLineEndings() throws IOException {
         assertEquals(4, GitLogParser.parse(new StringReader(MEDIUM.replace("\n", "\r\n"))).size());
     }
 
     @Test
-    void indexCountsByEmailNameAndLogin() throws IOException {
+    public void indexCountsByEmailNameAndLogin() throws IOException {
         AuthorIndex index = new AuthorIndex(GitLogParser.parse(new StringReader(MEDIUM)));
         assertEquals(3, index.size()); // the merge is not counted
         assertEquals(1, index.countCommits(Set.of("markus@example.com"), Set.of(), null));
@@ -95,7 +95,7 @@ class GitLogTest {
     }
 
     @Test
-    void noreplyLogin() {
+    public void noreplyLogin() {
         assertEquals("janedoe", AuthorIndex.noreplyLogin("12345+JaneDoe@users.noreply.github.com"));
         assertEquals("janedoe", AuthorIndex.noreplyLogin("janedoe@users.noreply.github.com"));
         assertNull(AuthorIndex.noreplyLogin("jane@example.com"));

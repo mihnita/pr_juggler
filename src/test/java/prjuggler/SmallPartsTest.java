@@ -1,8 +1,9 @@
 package prjuggler;
 
 import com.google.gson.JsonObject;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import prjuggler.cache.CacheStore;
 import prjuggler.cache.PrState;
 import prjuggler.jira.JiraApi;
@@ -20,20 +21,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
-class SmallPartsTest {
-    @TempDir
-    Path tmp;
+public class SmallPartsTest {
+    @Rule
+    public TemporaryFolder tmpDir = new TemporaryFolder();
 
     // ---- Options
 
     @Test
-    void optionsDefaults() {
+    public void optionsDefaults() {
         Options o = Options.parse("unicode-org/icu");
         assertEquals("unicode-org", o.owner());
         assertEquals("icu", o.repo());
@@ -46,7 +47,7 @@ class SmallPartsTest {
     }
 
     @Test
-    void optionsAll() {
+    public void optionsAll() {
         Options o = Options.parse("--offline", "--git-log", "log.txt", "a/b", "--max-fetch", "5", "--reclassify",
                 "--report", "r.html", "--cache-dir", "c", "--config", "x.json", "-v");
         assertTrue(o.offline());
@@ -58,7 +59,7 @@ class SmallPartsTest {
     }
 
     @Test
-    void optionsErrors() {
+    public void optionsErrors() {
         assertThrows(IllegalArgumentException.class, () -> Options.parse());
         assertThrows(IllegalArgumentException.class, () -> Options.parse("icu"));
         assertThrows(IllegalArgumentException.class, () -> Options.parse("a/b/c"));
@@ -71,14 +72,14 @@ class SmallPartsTest {
     // ---- Cache
 
     @Test
-    void snapshotIdIsReadableAndSortable() {
+    public void snapshotIdIsReadableAndSortable() {
         assertEquals("2026-11-15_102203", CacheStore.snapshotId("2026-11-15T10:22:03Z"));
         assertEquals("2026-01-02_030405", CacheStore.snapshotId("2026-01-02T03:04:05Z"));
     }
 
     @Test
-    void stateAndSnapshotRoundTrip() throws IOException {
-        CacheStore cache = new CacheStore(tmp, "o", "r");
+    public void stateAndSnapshotRoundTrip() throws IOException {
+        CacheStore cache = new CacheStore(tmpDir.getRoot().toPath(), "o", "r");
         PrState s = new PrState();
         s.number = 42;
         s.title = "ICU-1 <b>Fix</b>";
@@ -88,7 +89,7 @@ class SmallPartsTest {
         PrState back = cache.loadState(42).orElseThrow();
         assertEquals("ICU-1 <b>Fix</b>", back.title);
         assertEquals(List.of("a", "b"), back.tags);
-        assertEquals(3, back.facts.authorPriorCommits);
+        assertEquals(Integer.valueOf(3), back.facts.authorPriorCommits);
         assertEquals(List.of(42), cache.stateNumbers());
         assertTrue(cache.loadState(7).isEmpty());
 
@@ -105,8 +106,8 @@ class SmallPartsTest {
     // ---- Jira cache
 
     @Test
-    void ticketServiceCachesAndRespectsTtl() {
-        CacheStore cache = new CacheStore(tmp, "o", "r");
+    public void ticketServiceCachesAndRespectsTtl() {
+        CacheStore cache = new CacheStore(tmpDir.getRoot().toPath(), "o", "r");
         AtomicInteger calls = new AtomicInteger();
         String[] status = {"New"};
         JiraApi api = key -> {
@@ -143,8 +144,8 @@ class SmallPartsTest {
     }
 
     @Test
-    void ticketServiceFallsBackToStaleCacheWhenJiraFails() {
-        CacheStore cache = new CacheStore(tmp, "o", "r");
+    public void ticketServiceFallsBackToStaleCacheWhenJiraFails() {
+        CacheStore cache = new CacheStore(tmpDir.getRoot().toPath(), "o", "r");
         CacheStore.JiraEntry e = new CacheStore.JiraEntry();
         e.key = "ICU-1";
         e.fetchedAt = "2020-01-01T00:00:00Z";
